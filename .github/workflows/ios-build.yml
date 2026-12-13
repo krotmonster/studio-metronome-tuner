@@ -1,0 +1,55 @@
+name: Build iOS IPA (Studio Metronome)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build Unsigned IPA (macOS)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run C++17 DSP unit tests
+        run: |
+          chmod +x dsp/run_tests.sh
+          ./dsp/run_tests.sh
+
+      - name: Install XcodeGen & generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build unsigned Release .app (iphoneos)
+        run: |
+          xcodebuild \
+            -project StudioMetronome.xcodeproj \
+            -scheme StudioMetronome \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package StudioMetronome-unsigned.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/StudioMetronome.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../StudioMetronome-unsigned.ipa Payload)
+          ls -lh build/StudioMetronome-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudioMetronome-unsigned-ipa
+          path: build/StudioMetronome-unsigned.ipa
+          retention-days: 30
