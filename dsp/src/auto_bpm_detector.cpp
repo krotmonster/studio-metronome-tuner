@@ -190,13 +190,28 @@ void AutoBpmDetector::estimateTempo() {
         }
     }
 
+    // Sub-harmonic guard: if lag/2 or lag/3 is inside [minLag, maxLag] and nearly as correlated,
+    // prefer the faster true beat period rather than a 2x/3x bar sub-multiple.
+    const size_t subDivs[] = {3, 2};
+    for (size_t div : subDivs) {
+        const size_t subLag = static_cast<size_t>(std::llround(static_cast<double>(bestLag) / static_cast<double>(div)));
+        if (subLag >= minLag && subLag < bestLag) {
+            const double subCorr = normalizedAcf(subLag);
+            if (subCorr >= bestRawCorr * 0.78 && subCorr >= 0.45) {
+                bestLag = subLag;
+                bestRawCorr = subCorr;
+                break;
+            }
+        }
+    }
+
     // Parabolic refinement around bestLag
     double refinedLag = static_cast<double>(bestLag);
     if (bestLag > minLag && bestLag < maxLag) {
         const double s0 = scores[bestLag - 1];
         const double s1 = scores[bestLag];
         const double s2 = scores[bestLag + 1];
-        const double denom = 2.0 * s1 - s2 - s0;
+        const double denom = s0 - 2.0 * s1 + s2;
         if (std::abs(denom) > 1e-9) {
             const double shift = (s0 - s2) / (2.0 * denom);
             if (std::abs(shift) < 1.0) {

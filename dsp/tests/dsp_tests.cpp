@@ -46,7 +46,7 @@ std::vector<float> makePercussivePulseTrain(double bpm, double sampleRate, doubl
 
     int beatNum = 0;
     for (double tBeat = 0.1; tBeat < seconds - 0.05; tBeat += beatIntervalSec, ++beatNum) {
-        const double jitter = withJitter ? (((beatNum % 3) - 1) * 0.005) : 0.0;
+        const double jitter = withJitter ? ((((beatNum * 7) % 5) - 2) * 0.0025) : 0.0;
         const size_t startSample = static_cast<size_t>(std::max(0.0, (tBeat + jitter) * sampleRate));
         for (size_t k = 0; k < burstLen && (startSample + k) < totalSamples; ++k) {
             const double localT = static_cast<double>(k) / sampleRate;
@@ -73,14 +73,17 @@ void testMetronomeTimingAndBounds() {
     bool allFiniteAndBounded = true;
     float maxAccentPeak = 0.0f;
 
-    for (size_t rendered = 0; rendered < totalFrames; rendered += blockSize) {
-        met.render(mono.data(), blockSize, 1);
-        for (float s : mono) {
+    for (size_t rendered = 0; rendered < totalFrames; ) {
+        const size_t n = std::min(blockSize, totalFrames - rendered);
+        met.render(mono.data(), n, 1);
+        for (size_t i = 0; i < n; ++i) {
+            const float s = mono[i];
             if (!std::isfinite(s) || std::abs(s) > 1.0f) {
                 allFiniteAndBounded = false;
             }
             maxAccentPeak = std::max(maxAccentPeak, std::abs(s));
         }
+        rendered += n;
     }
 
     const auto status = met.getStatus();

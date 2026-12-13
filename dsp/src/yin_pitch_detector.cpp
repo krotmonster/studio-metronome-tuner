@@ -156,13 +156,20 @@ void YinPitchDetector::analyzeLatestFrame() {
         return;
     }
 
-    // Step 4: Parabolic interpolation around bestTau
-    double refinedTau = static_cast<double>(bestTau);
-    if (bestTau > minTau && bestTau < maxTau) {
-        const double s0 = cmndBuffer_[bestTau - 1];
-        const double s1 = cmndBuffer_[bestTau];
-        const double s2 = cmndBuffer_[bestTau + 1];
-        const double denom = 2.0 * s1 - s2 - s0;
+    // Step 4: Parabolic interpolation on raw difference function d(tau) around bestTau
+    size_t localMinTau = bestTau;
+    if (localMinTau > minTau && diffBuffer_[localMinTau - 1] < diffBuffer_[localMinTau]) {
+        --localMinTau;
+    } else if (localMinTau < maxTau && diffBuffer_[localMinTau + 1] < diffBuffer_[localMinTau]) {
+        ++localMinTau;
+    }
+
+    double refinedTau = static_cast<double>(localMinTau);
+    if (localMinTau > minTau && localMinTau < maxTau) {
+        const double s0 = diffBuffer_[localMinTau - 1];
+        const double s1 = diffBuffer_[localMinTau];
+        const double s2 = diffBuffer_[localMinTau + 1];
+        const double denom = s0 - 2.0 * s1 + s2;
         if (std::abs(denom) > 1e-9) {
             const double shift = (s0 - s2) / (2.0 * denom);
             if (std::abs(shift) < 1.0) {
